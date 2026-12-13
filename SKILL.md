@@ -73,10 +73,10 @@ Only execute when the user asks to upload to Google Drive. Follow [references/gd
 1. **Local & Cloud Verification**:
    - **Local Check**: verify bundle count `<= 20` (unless `--max-files` overridden), 0 PII matches from `pack_repo_bundles.py`, and all embedded Drive URLs exist in the manifest.
    - **Cloud Read-Back Check** (if uploaded): run `gdrive readonly ls` on root and `01-GPT项目来源直连包` (verify exact counts, 0 duplicates); if raw source tree was uploaded, run `gdrive readonly info` on `2–3` raw source files (verify `text/plain` MIME and exact byte size).
-2. **Optional ChatGPT Web Automation & 6-Point Quality Gate** (only when the user asks to create Projects and/or pre-run lessons in the browser):
+2. **Optional ChatGPT Web Automation** (only when the user asks to create Projects and/or pre-run full readable lessons in the browser):
    - Follow [references/chatgpt-web-automation-playbook.md](references/chatgpt-web-automation-playbook.md) using the user's logged-in browser tool (e.g., `ego-browser`).
-   - Create fresh isolated Projects without touching old courses, apply uniform naming prefix and icon color (e.g., yellow if requested), fill **Project Instructions** (not Memory), attach **Project Sources** (either Drive or local, resolving any "partially synced" warning), and optionally pre-run lessons `X.1`–`X.3` + prime `X.4` Question 1 while enforcing the **6-point Quality Audit Gate** (source-read confirmation, `★★★/★★/★` priority stars, dual diagrams with zero garbled chars, `Lxxxx` end-of-line Chinese comments + fault-deletion analysis, zero Out-of-Scope drift/hallucination, single-section interactive pacing) with resumable state in `web-run-state.json`.
+   - Create fresh isolated Projects without touching old courses, apply uniform naming prefix and icon color (e.g., yellow if requested), fill concise **Project Instructions** (not Memory) so ChatGPT naturally delivers high-density explanations without boilerplate clutter, attach **Project Sources** (resolving any "partially synced" warning), and continuously send `继续` per lesson until the full readable course (including 90-second oral script & model Q&A) finishes, while saving resumable progress in `web-run-state.json`.
 3. **Honest Status Report**: explicitly separate:
    - Local study pack & archive verification
    - Google Drive upload & read-back verification (or skipped if local-only)
-   - ChatGPT Web Project creation, source sync, and per-lesson Quality Audit results (or pending user action if browser automation was not requested)
+   - ChatGPT Web Project creation, source sync, and generated lesson URLs (or pending user action if browser automation was not requested)
