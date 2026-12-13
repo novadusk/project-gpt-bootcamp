@@ -21,11 +21,12 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 BACKOFF_DELAYS = [8, 20, 40, 65, 90]
+LINE_SLICE_RE = re.compile(r"^(.*):(\d+)-(\d+)$")
 DEFAULT_TEXT_EXTS = {
-    ".c", ".h", ".cpp", ".hpp", ".cc", ".py", ".rs", ".go", ".js", ".ts",
+    ".c", ".h", ".cpp", ".hpp", ".cc", ".s", ".S", ".ld", ".lds", ".py", ".rs", ".go", ".js", ".ts",
     ".yaml", ".yml", ".md", ".txt", ".xml", ".j2", ".cmake", ".proto",
     ".sh", ".ps1", ".bat", ".json", ".toml", ".arxml", ".ini", ".cfg",
-    ".conf", ".service", ".sql", ".svg", ".ndjson", ".dts", ".dtsi",
+    ".conf", ".service", ".sql", ".svg", ".ndjson", ".dts", ".dtsi", ".dtso",
 }
 DEFAULT_SPECIAL_NAMES = {"CMakeLists.txt", "Makefile", "Dockerfile", ".gitignore"}
 DEFAULT_EXCLUDES = {".git", "__pycache__", "node_modules", ".deps_cache", ".venv", "venv", "build", "dist"}
@@ -207,9 +208,31 @@ def upload_one(m: dict, m_path: Path, key: str, local_path: Path, parent_id: str
         save_manifest(m_path, m)
 
 
-def collect_source_tree(repo: Path, pack_dir: Path) -> list[tuple[str, Path]]:
+def extract_allowlist_paths(allowlist_path: Path) -> set[str]:
+    spec = json.loads(allowlist_path.read_text(encoding="utf-8"))
+    allowed: set[str] = set()
+    for entry in spec:
+        for item in entry.get("files", []):
+            raw_path = item["path"] if isinstance(item, dict) else str(item)
+            m = LINE_SLICE_RE.match(raw_path)
+            if m:
+                raw_path = m.group(1)
+            if ":" in raw_path and not isinstance(item, dict):
+                _, raw_path = raw_path.split(":", 1)
+            allowed.add(Path(raw_path).as_posix())
+    return allowed
+
+
+def collect_source_tree(repo: Path, pack_dir: Path, allowlist: set[str] | None = None) -> list[tuple[str, Path]]:
     items: list[tuple[str, Path]] = []
     pack_resolved = pack_dir.resolve()
+    if allowlist is not None:
+        for rel in sorted(allowlist):
+            p = (repo / rel).resolve()
+            if p.is_file():
+                items.append((rel, p))
+        return items
+
     for p in sorted(repo.rglob("*")):
         if not p.is_file():
             continue
@@ -225,8 +248,10 @@ def collect_source_tree(repo: Path, pack_dir: Path) -> list[tuple[str, Path]]:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Resumable Google Drive uploader for project-gpt-bootcamp.")
     parser.add_argument("--folder-name", required=True, help="Top-level Google Drive folder name")
+    parser.add_argument("--parent-id", help="Optional parent Google Drive folder ID (defaults to Drive root)")
     parser.add_argument("--pack-dir", required=True, help="Flat markdown bundles directory (00..N)")
-    parser.add_argument("--repo", required=True, help="Repository root for raw readable source tree")
+    parser.add_argument("--repo", help="Optional repository root for raw readable source tree (omit in Resume-First bundle-only mode)")
+    parser.add_argument("--allowlist", help="Optional bundles.json path; when paired with --repo, uploads only allowlisted source files")
     parser.add_argument("--src-folder-name", default="02-核心源码目录树", help="Drive folder name for raw source tree")
     parser.add_argument("--top-file", action="append", default=[], help="Root-level entry file(s) to upload/update (repeatable)")
     parser.add_argument("--zip-file", help="Optional full repository .zip archive path")
@@ -238,39 +263,43 @@ def main() -> None:
     m = json.loads(m_path.read_text(encoding="utf-8")) if m_path.is_file() else {"folders": {}, "files": {}, "failures": []}
     m["failures"] = []
 
-    root_id = ensure_folder(m, m_path, "root", args.folder_name, None)
+    root_id = ensure_folder(m, m_path, "root", args.folder_name, args.parent_id)
     m["root_folder_id"] = root_id
     m["root_folder_url"] = f"https://drive.google.com/drive/folders/{root_id}"
     save_manifest(m_path, m)
 
     pack_id = ensure_folder(m, m_path, "pack_folder", "01-GPT项目来源直连包", root_id)
-    src_root_id = ensure_folder(m, m_path, "src_root", args.src_folder_name, root_id)
 
-    repo = Path(args.repo).resolve()
     pack_dir = Path(args.pack_dir).resolve()
-    src_files = collect_source_tree(repo, pack_dir)
+    src_files: list[tuple[str, Path]] = []
+    src_root_id: str | None = None
+    if args.repo:
+        src_root_id = ensure_folder(m, m_path, "src_root", args.src_folder_name, root_id)
+        repo = Path(args.repo).resolve()
+        allowlist = extract_allowlist_paths(Path(args.allowlist).resolve()) if args.allowlist else None
+        src_files = collect_source_tree(repo, pack_dir, allowlist=allowlist)
 
-    all_dirs: set[Path] = set()
-    for rel, _ in src_files:
-        cur = Path(rel).parent
-        while str(cur) != ".":
-            all_dirs.add(cur)
-            cur = cur.parent
+        all_dirs: set[Path] = set()
+        for rel, _ in src_files:
+            cur = Path(rel).parent
+            while str(cur) != ".":
+                all_dirs.add(cur)
+                cur = cur.parent
 
-    by_depth: dict[int, list[Path]] = {}
-    for d in all_dirs:
-        by_depth.setdefault(len(d.parts), []).append(d)
+        by_depth: dict[int, list[Path]] = {}
+        for d in all_dirs:
+            by_depth.setdefault(len(d.parts), []).append(d)
 
-    for depth in sorted(by_depth):
-        with ThreadPoolExecutor(max_workers=args.workers) as pool:
-            futs = []
-            for d in sorted(by_depth[depth]):
-                p_rel = d.parent
-                p_key = "src_root" if str(p_rel) == "." else f"src/{p_rel.as_posix()}"
-                p_id = m["folders"][p_key]["id"]
-                futs.append(pool.submit(ensure_folder, m, m_path, f"src/{d.as_posix()}", d.name, p_id))
-            for fut in as_completed(futs):
-                fut.result()
+        for depth in sorted(by_depth):
+            with ThreadPoolExecutor(max_workers=args.workers) as pool:
+                futs = []
+                for d in sorted(by_depth[depth]):
+                    p_rel = d.parent
+                    p_key = "src_root" if str(p_rel) == "." else f"src/{p_rel.as_posix()}"
+                    p_id = m["folders"][p_key]["id"]
+                    futs.append(pool.submit(ensure_folder, m, m_path, f"src/{d.as_posix()}", d.name, p_id))
+                for fut in as_completed(futs):
+                    fut.result()
 
     queue: list[tuple[str, Path, str]] = []
     for tf in args.top_file:
@@ -281,10 +310,11 @@ def main() -> None:
         queue.append((f"top/{zf.name}", zf, root_id))
     for p in sorted(pack_dir.glob("*.md")):
         queue.append((f"pack/{p.name}", p, pack_id))
-    for rel, p in src_files:
-        p_rel = Path(rel).parent
-        p_id = src_root_id if str(p_rel) == "." else m["folders"][f"src/{p_rel.as_posix()}"]["id"]
-        queue.append((f"src/{rel}", p, p_id))
+    if src_root_id:
+        for rel, p in src_files:
+            p_rel = Path(rel).parent
+            p_id = src_root_id if str(p_rel) == "." else m["folders"][f"src/{p_rel.as_posix()}"]["id"]
+            queue.append((f"src/{rel}", p, p_id))
 
     ok, failed = 0, []
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
