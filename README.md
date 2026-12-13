@@ -29,7 +29,8 @@ flowchart LR
 
 ## 2. 学起来是什么体验？
 
-- **先全局鸟瞰，再精准切片（Resume-First）**：每个项目先安排 1 节「项目全局总览」（讲清完整项目做什么、整体架构与你负责模块的上下游坐标，外围模块只讲黑盒职责），随后严格以定稿简历的每一条 bullet 为大纲深钻白名单源码；支持跨多仓库联合打包（`--repos`）和行区间切片（`:start-end`，保留原文件 `Lxxxx` 行号），未写在简历里的模块内部代码一律列为 `Out-of-Scope` 不发散。
+- **先全局鸟瞰，再精准切片，星级标重点（Resume-First）**：每个项目先安排 1 节「项目全局总览」（讲清完整项目做什么、整体架构与你负责模块的上下游坐标，外围模块只讲黑盒职责），随后严格以定稿简历的每一条 bullet 为大纲深钻白名单源码，并用 **`★★★ / ★★ / ★`** 标清面试权重；支持**开源贡献 Patch 5 维专项拆解**、跨多仓库联合打包（`--repos`）和行区间切片（`:start-end`，保留原文件 `Lxxxx` 行号），未写在简历里的模块内部代码一律列为 `Out-of-Scope` 不发散。
+- **可选网页端全自动建项、预跑课程与 6 项硬质检**：支持配合已登录浏览器（如 `ego-browser`）自动在 ChatGPT 网页端独立新建新版 Project（保留旧课不动、统一自定义项目图标颜色）、写入项目指令、挂载来源，并可按课自动预跑 `X.1`～`X.3`、停在 `X.4` 第 1 问等你上线互动，且每小节强制过 6 项质量审查闸门（真实读源、星级标注、双图无乱码、行尾注释、零越界幻觉、单节互动感），断点续跑不重做。
 - **痛点补强 + 目标方向迁移**：针对薄弱点、团队仓库角色边界、指标统计口径专门强化；每课结尾可横向映射到你的下一阶段目标方向（如驱动/系统向更高阶硬件或架构迁移）。
 - **1 个对话 = 1 堂课**：每课拆成 4 小节（`X.1`～`X.3` 讲原理与源码，`X.4` 做连环拷问），每次只讲一个小节，等你回复 `继续` 再往下走。
 - **双图配合，不靠脑补**：每节至少配 2 张图（Mermaid 宏观架构/时序图 + 对齐的字符框线图展示内存/结构体/时间轴），彻底告别看不懂的纯文字和方框乱码。
@@ -124,10 +125,11 @@ project-gpt-bootcamp/
 ├── README.md                                   # 中文使用说明（本文件）
 ├── LICENSE                                     # MIT 开源协议
 ├── references/
-│   ├── resume-slicing-playbook.md              # 简历驱动精准切片与过关矩阵规范
+│   ├── resume-slicing-playbook.md              # 简历精准切片、星级优先级与开源补丁专项规范
 │   ├── project-instructions-template.md        # ChatGPT 项目指令通用模板（含范围锁定与 3 套拷问预设）
 │   ├── source-bundle-spec.md                   # 多仓/行区间切片、分册命名与脱敏规范
-│   └── gdrive-upload-playbook.md               # Google Drive 安全上传（支持 --parent-id / --allowlist）与核验
+│   ├── gdrive-upload-playbook.md               # Google Drive 安全上传（支持 --parent-id / --allowlist）与核验
+│   └── chatgpt-web-automation-playbook.md      # ChatGPT 网页端独立建项、统一图标、逐课预跑与 6 项质检规范
 └── scripts/
     ├── pack_repo_bundles.py                    # 支持多仓与行区间切片的 Lxxxx 分册打包 + 脱敏扫描器
     └── upload_to_gdrive.py                     # 断点续传 Google Drive 上传脚本

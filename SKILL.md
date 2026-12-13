@@ -24,7 +24,7 @@ Transform either a candidate's **resume-claimed project chains (across one or mu
 
 1. **Mode 1 — Resume-First Claim-Sliced Mode (`简历驱动精准通关模式`, Default for Resume/Job Prep)**:
    - Follow [references/resume-slicing-playbook.md](references/resume-slicing-playbook.md).
-   - **Never dump an entire shared internship/project repo.** Extract claims (`C1, C2, ...`) from the user's finalized resume first, reverse-map only the **Minimal Call-Chain Allowlist** (using `--repos` and `:start-end` line slicing when needed), and lock every unmentioned module into `Out-of-Scope`.
+   - **Never dump an entire shared internship/project repo.** Extract claims (`C1, C2, ...`) from the user's finalized resume first (including **open-source patches/PRs** as a dedicated `★★★` high-priority track when present), assign explicit priority stars (`★★★` Core Must-Master / `★★` Supporting & Transfer / `★` Black-Box Overview), reverse-map only the **Minimal Call-Chain Allowlist** (using `--repos` and `:start-end` line slicing when needed), and lock every unmentioned module into `Out-of-Scope`.
    - Explicitly amplify **pain points / high-risk role & metric boundaries** and add a **target career direction transfer bridge** at the end of lessons.
 2. **Mode 2 — Single-Project Interview Mastery Mode (`单项目面试深挖模式`)**:
    - Used when studying one complete project end-to-end for interview defense without slicing by a multi-project resume.
@@ -68,11 +68,15 @@ Only execute when the user asks to upload to Google Drive. Follow [references/gd
 2. Use `scripts/upload_to_gdrive.py` (supports `--parent-id`, optional `--repo` to skip full raw trees in Resume-First mode, `--allowlist bundles.json` to upload only allowlisted raw files, resumable manifest, `readonly ls` deduplication, `mutate update`, and rate-limit backoff) and pass `--top-file` for root entry docs.
 3. Embed real `https://drive.google.com/file/d/<ID>/view` URLs into each lesson's starter prompt, update the manual in-place, and generate/upload `云端直达索引-<Project>.md`.
 
-### Stage 5: Verification & Honest Multi-Stage Delivery
+### Stage 5: Optional ChatGPT Web Automation, Quality Gate & Honest Delivery
 
-1. **Local Check**: verify bundle count `<= 20` (unless `--max-files` overridden), 0 PII matches from `pack_repo_bundles.py`, and all embedded Drive URLs exist in the manifest.
-2. **Cloud Read-Back Check** (if uploaded): run `gdrive readonly ls` on root and `01-GPT项目来源直连包` (verify exact counts, 0 duplicates); if raw source tree was uploaded, run `gdrive readonly info` on `2–3` raw source files (verify `text/plain` MIME and exact byte size).
+1. **Local & Cloud Verification**:
+   - **Local Check**: verify bundle count `<= 20` (unless `--max-files` overridden), 0 PII matches from `pack_repo_bundles.py`, and all embedded Drive URLs exist in the manifest.
+   - **Cloud Read-Back Check** (if uploaded): run `gdrive readonly ls` on root and `01-GPT项目来源直连包` (verify exact counts, 0 duplicates); if raw source tree was uploaded, run `gdrive readonly info` on `2–3` raw source files (verify `text/plain` MIME and exact byte size).
+2. **Optional ChatGPT Web Automation & 6-Point Quality Gate** (only when the user asks to create Projects and/or pre-run lessons in the browser):
+   - Follow [references/chatgpt-web-automation-playbook.md](references/chatgpt-web-automation-playbook.md) using the user's logged-in browser tool (e.g., `ego-browser`).
+   - Create fresh isolated Projects without touching old courses, apply uniform naming prefix and icon color (e.g., yellow if requested), fill **Project Instructions** (not Memory), attach **Project Sources** (either Drive or local, resolving any "partially synced" warning), and optionally pre-run lessons `X.1`–`X.3` + prime `X.4` Question 1 while enforcing the **6-point Quality Audit Gate** (source-read confirmation, `★★★/★★/★` priority stars, dual diagrams with zero garbled chars, `Lxxxx` end-of-line Chinese comments + fault-deletion analysis, zero Out-of-Scope drift/hallucination, single-section interactive pacing) with resumable state in `web-run-state.json`.
 3. **Honest Status Report**: explicitly separate:
    - Local study pack & archive verification
    - Google Drive upload & read-back verification (or skipped if local-only)
-   - ChatGPT Web Project attachment & Lesson 1 smoke test (pending user action unless verified in browser, including the "partially synced" single-file fallback tip)
+   - ChatGPT Web Project creation, source sync, and per-lesson Quality Audit results (or pending user action if browser automation was not requested)
